@@ -1,13 +1,17 @@
 # syntax=docker/dockerfile:1
 
+# Exact versions resolved from the `devEngines` ranges in package.json.
+ARG NODE_VERSION
+ARG PNPM_VERSION
+
 # using alpine base image to avoid `sharp` memory leaks.
 # @see https://sharp.pixelplumbing.com/install#linux-memory-allocator
 
 # base
-FROM node:26-alpine AS base
+FROM node:${NODE_VERSION:?required}-alpine AS base
 
-ARG PNPM_VERSION=12.18.0
-RUN npm install --global pnpm@${PNPM_VERSION}
+ARG PNPM_VERSION
+RUN npm install --global "pnpm@${PNPM_VERSION:?required}"
 
 RUN mkdir /app && chown -R node:node /app
 WORKDIR /app
@@ -17,7 +21,7 @@ USER node
 COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
 RUN pnpm fetch --prod
-RUN pnpm install --frozen-lockfile --ignore-scripts --offline --prod
+RUN pnpm install --frozen-lockfile --ignore-scripts --offline --prod --no-runtime
 
 # build
 FROM base as build
@@ -44,7 +48,7 @@ ARG PUBLIC_REDMINE_ID
 # disable validation for runtime environment variables
 ENV ENV_VALIDATION=public
 
-RUN pnpm install --frozen-lockfile --prefer-offline
+RUN pnpm install --frozen-lockfile --prefer-offline --no-runtime
 
 ENV NODE_ENV=production
 
@@ -57,7 +61,7 @@ RUN --mount=type=secret,id=KEYSTATIC_GITHUB_CLIENT_ID,uid=1000 \
 		pnpm run build
 
 # serve
-FROM node:26-alpine AS serve
+FROM node:${NODE_VERSION}-alpine AS serve
 
 RUN mkdir /app && chown -R node:node /app
 WORKDIR /app
