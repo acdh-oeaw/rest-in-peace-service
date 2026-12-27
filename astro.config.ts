@@ -9,6 +9,17 @@ import { loadEnv } from "vite";
 
 const env = loadEnv(import.meta.env.MODE, process.cwd(), "");
 
+/**
+ * Private variables are read from `process.env`, which astro does not populate from `.env` files.
+ * Public variables must not be added, because they would take precedence over changed `.env` files
+ * when the dev server restarts.
+ */
+for (const [key, value] of Object.entries(env)) {
+	if (!key.startsWith("PUBLIC_")) {
+		process.env[key] = value;
+	}
+}
+
 export default defineConfig({
 	adapter: node({
 		mode: "standalone",
@@ -57,6 +68,17 @@ export default defineConfig({
 	},
 	site: env.PUBLIC_APP_BASE_URL,
 	vite: {
-		plugins: [tailwindcss()],
+		plugins: [
+			tailwindcss(),
+			{
+				name: "public-env",
+				/** Runs again when `.env` files change, unlike the rest of this file. */
+				config(_config, { mode }) {
+					const publicEnv = loadEnv(mode, process.cwd(), "PUBLIC_");
+
+					return { define: { __PUBLIC_ENV__: JSON.stringify(publicEnv) } };
+				},
+			},
+		],
 	},
 });
